@@ -3,45 +3,36 @@ package com.example.module6
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.runtime.remember
+import com.example.module6.data.remote.PicsumApi
+import com.example.module6.data.repository.PhotoRepositoryImpl
+import com.example.module6.domain.usecase.GetPhotosUseCase
+import com.example.module6.presentation.list.PhotoListViewModel
+import com.example.module6.presentation.navigation.NavGraph
 import com.example.module6.ui.theme.Module6Theme
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+
+        val retrofit = Retrofit.Builder()
+            .baseUrl("https://picsum.photos/")
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+
+        val api = retrofit.create(PicsumApi::class.java)
+        val repository = PhotoRepositoryImpl(api)
+        val useCase = GetPhotosUseCase(repository)
+
         setContent {
             Module6Theme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
+                val viewModel = remember {
+                    PhotoListViewModel(useCase)
                 }
+                NavGraph(viewModel)
             }
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    Module6Theme {
-        Greeting("Android")
     }
 }
