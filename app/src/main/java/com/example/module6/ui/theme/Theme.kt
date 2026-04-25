@@ -12,10 +12,11 @@ private val GreenColorScheme = lightColorScheme(
     secondary = Color(0xFF388E3C),
     onSecondary = Color.White,
     error = Color(0xFFBA1A1A),
-    background = Color(0xFFF5F5F5),
+    background = Color.White,
     surface = Color.White,
     onSurface = Color.Black,
-    onSurfaceVariant = Color(0xFF5F6368)
+    onSurfaceVariant = Color.Black,
+    surfaceVariant = Color(0xFFF5F5F5)
 )
 
 @Composable
