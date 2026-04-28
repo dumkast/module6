@@ -4,9 +4,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,12 +22,12 @@ import com.example.module6.presentation.viewmodel.NobelViewModel
 @Composable
 fun NobelListScreen(
     viewModel: NobelViewModel,
-    onPrizeClick: (NobelPrize) -> Unit
+    onPrizeClick: (NobelPrize) -> Unit,
+    onLogout: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val favoriteIds by viewModel.favoriteIds.collectAsStateWithLifecycle()
     var showFilterDialog by remember { mutableStateOf(false) }
-    var selectedYear by remember { mutableStateOf<String?>(null) }
-    var selectedCategory by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         topBar = {
@@ -41,6 +40,12 @@ fun NobelListScreen(
                         Icon(
                             imageVector = Icons.Default.FilterList,
                             contentDescription = "Фильтр"
+                        )
+                    }
+                    IconButton(onClick = onLogout) {
+                        Icon(
+                            imageVector = Icons.Default.Logout,
+                            contentDescription = "Выйти"
                         )
                     }
                 }
@@ -93,11 +98,19 @@ fun NobelListScreen(
                         ) {
                             items(
                                 items = prizes,
-                                key = { "${it.awardYear}_${it.category}" }
+                                key = { it.id }
                             ) { prize ->
                                 NobelItem(
                                     prize = prize,
-                                    onClick = { onPrizeClick(prize) }
+                                    isFavorite = prize.id in favoriteIds,
+                                    onClick = { onPrizeClick(prize) },
+                                    onFavoriteClick = {
+                                        if (prize.id in favoriteIds) {
+                                            viewModel.removeFromFavorites(prize)
+                                        } else {
+                                            viewModel.addToFavorites(prize)
+                                        }
+                                    }
                                 )
                             }
                         }
@@ -114,7 +127,7 @@ fun NobelListScreen(
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text(
-                            text = "$errorMessage",
+                            text = errorMessage,
                             fontSize = 16.sp,
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(bottom = 16.dp)
@@ -130,20 +143,13 @@ fun NobelListScreen(
 
     if (showFilterDialog) {
         FilterDialog(
-            currentYear = selectedYear,
-            currentCategory = selectedCategory,
-            onYearChange = { year ->
-                selectedYear = year
-                viewModel.filterByYear(year)
-            },
-            onCategoryChange = { category ->
-                selectedCategory = category
-                viewModel.filterByCategory(category)
+            onApply = { year, category ->
+                viewModel.applyFilters(year, category)
+                showFilterDialog = false
             },
             onClear = {
-                selectedYear = null
-                selectedCategory = null
                 viewModel.clearFilters()
+                showFilterDialog = false
             },
             onDismiss = { showFilterDialog = false }
         )
@@ -153,21 +159,21 @@ fun NobelListScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FilterDialog(
-    currentYear: String?,
-    currentCategory: String?,
-    onYearChange: (String?) -> Unit,
-    onCategoryChange: (String?) -> Unit,
+    onApply: (String?, String?) -> Unit,
     onClear: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    var selectedYear by remember { mutableStateOf<String?>(null) }
+    var selectedCategory by remember { mutableStateOf<String?>(null) }
+
     val years = (1901..2024).map { it.toString() }.reversed()
     val categories = listOf(
-        "chemistry" to "Химия",
-        "physics" to "Физика",
-        "medicine" to "Медицина",
-        "literature" to "Литература",
-        "peace" to "Мир",
-        "economics" to "Экономика"
+        "chemistry" to "Chemistry",
+        "physics" to "Physics",
+        "medicine" to "Physiology or Medicine",
+        "literature" to "Literature",
+        "peace" to "Peace",
+        "economics" to "Economics"
     )
 
     var yearExpanded by remember { mutableStateOf(false) }
@@ -185,7 +191,7 @@ fun FilterDialog(
                     onExpandedChange = { yearExpanded = it }
                 ) {
                     OutlinedTextField(
-                        value = currentYear ?: "Все годы",
+                        value = selectedYear ?: "Все годы",
                         onValueChange = {},
                         readOnly = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = yearExpanded) },
@@ -198,7 +204,7 @@ fun FilterDialog(
                         DropdownMenuItem(
                             text = { Text("Все годы") },
                             onClick = {
-                                onYearChange(null)
+                                selectedYear = null
                                 yearExpanded = false
                             }
                         )
@@ -206,7 +212,7 @@ fun FilterDialog(
                             DropdownMenuItem(
                                 text = { Text(year) },
                                 onClick = {
-                                    onYearChange(year)
+                                    selectedYear = year
                                     yearExpanded = false
                                 }
                             )
@@ -221,7 +227,7 @@ fun FilterDialog(
                     onExpandedChange = { categoryExpanded = it }
                 ) {
                     OutlinedTextField(
-                        value = categories.find { it.first == currentCategory }?.second ?: "Все категории",
+                        value = categories.find { it.first == selectedCategory }?.second ?: "Все категории",
                         onValueChange = {},
                         readOnly = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
@@ -234,7 +240,7 @@ fun FilterDialog(
                         DropdownMenuItem(
                             text = { Text("Все категории") },
                             onClick = {
-                                onCategoryChange(null)
+                                selectedCategory = null
                                 categoryExpanded = false
                             }
                         )
@@ -242,7 +248,7 @@ fun FilterDialog(
                             DropdownMenuItem(
                                 text = { Text(name) },
                                 onClick = {
-                                    onCategoryChange(code)
+                                    selectedCategory = code
                                     categoryExpanded = false
                                 }
                             )
@@ -252,15 +258,12 @@ fun FilterDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = { onApply(selectedYear, selectedCategory) }) {
                 Text("Применить")
             }
         },
         dismissButton = {
-            TextButton(onClick = {
-                onClear()
-                onDismiss()
-            }) {
+            TextButton(onClick = onClear) {
                 Text("Сбросить")
             }
         }

@@ -5,21 +5,28 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.module6.domain.model.NobelPrize
+import com.example.module6.presentation.viewmodel.NobelViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NobelDetailScreen(
     prize: NobelPrize?,
+    viewModel: NobelViewModel,
     onBack: () -> Unit
 ) {
+    val favoriteIds by viewModel.favoriteIds.collectAsStateWithLifecycle()
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -32,6 +39,35 @@ fun NobelDetailScreen(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Назад"
                         )
+                    }
+                },
+                actions = {
+                    if (prize != null) {
+                        val isFav = prize.id in favoriteIds
+                        IconButton(
+                            onClick = {
+                                if (isFav) {
+                                    viewModel.removeFromFavorites(prize)
+                                } else {
+                                    viewModel.addToFavorites(prize)
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = if (isFav)
+                                    Icons.Filled.Favorite
+                                else
+                                    Icons.Filled.FavoriteBorder,
+                                contentDescription = if (isFav)
+                                    "Удалить из избранного"
+                                else
+                                    "Добавить в избранное",
+                                tint = if (isFav)
+                                    MaterialTheme.colorScheme.error
+                                else
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                            )
+                        }
                     }
                 }
             )
@@ -54,7 +90,6 @@ fun NobelDetailScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Основная информация о премии
                 item {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -93,7 +128,6 @@ fun NobelDetailScreen(
                     }
                 }
 
-                // Заголовок лауреатов
                 item {
                     Text(
                         text = "Лауреаты",
@@ -102,7 +136,6 @@ fun NobelDetailScreen(
                     )
                 }
 
-                // Список лауреатов
                 items(prize.laureates) { laureate ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -128,29 +161,10 @@ fun NobelDetailScreen(
                             Spacer(modifier = Modifier.height(12.dp))
 
                             Text(
-                                text = "${laureate.motivation}",
+                                text = laureate.motivation,
                                 fontSize = 14.sp,
                                 lineHeight = 20.sp
                             )
-
-                            if (laureate.birthPlace != "Не указано" || laureate.birthDate != null) {
-                                Spacer(modifier = Modifier.height(12.dp))
-                                Divider()
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                Text(
-                                    text = "Место рождения: ${laureate.birthPlace}",
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                                )
-                                laureate.birthDate?.let {
-                                    Text(
-                                        text = "Дата рождения: $it",
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                                    )
-                                }
-                            }
                         }
                     }
                 }

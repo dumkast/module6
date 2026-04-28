@@ -7,12 +7,13 @@ import io.ktor.client.plugins.logging.DEFAULT
 import io.ktor.client.plugins.logging.LogLevel
 import io.ktor.client.plugins.logging.Logger
 import io.ktor.client.plugins.logging.Logging
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 
 object KtorClient {
-
-    private const val BASE_URL = "https://api.nobelprize.org/2.1/"
+    //private const val BASE_URL = "http://192.168.1.197:8080/"
+    private const val BASE_URL = "http://10.0.2.2:8080/"
 
     val client = HttpClient(Android) {
         install(ContentNegotiation) {
@@ -26,6 +27,12 @@ object KtorClient {
         install(Logging) {
             logger = Logger.DEFAULT
             level = LogLevel.BODY
+        }
+
+        install(HttpTimeout) {
+            requestTimeoutMillis = 30000
+            connectTimeoutMillis = 30000
+            socketTimeoutMillis = 30000
         }
     }
 
